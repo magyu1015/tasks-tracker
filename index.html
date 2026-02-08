@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <title>Daily Routine & Streak Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at top, #bfdbfe 0, #f9fafb 45%, #e5e7eb 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800">
+<div class="max-w-5xl mx-auto px-4 py-6 md:py-8">
+  <!-- Header -->
+  <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
+    <div>
+      <h1 id="t_title" class="text-2xl md:3xl font-semibold tracking-tight text-slate-900">
+        每日任務＋連勝火 Tracker
+      </h1>
+      <p id="t_subtitle" class="text-sm text-slate-600 mt-1">
+        固定任務＋自訂任務，達成 80% 以上就有 🔥，理由機制可保連勝，全部資料儲存在瀏覽器。
+      </p>
+    </div>
+    <div class="flex flex-col items-end gap-1">
+      <div class="flex items-center gap-2">
+        <label id="t_language_label" for="lang-select" class="text-xs text-slate-600">語言</label>
+        <select id="lang-select"
+                class="text-xs rounded-md border border-slate-300 bg-white px-2 py-1 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <option value="zh">中文</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+          <option value="ko">한국어</option>
+        </select>
+      </div>
+      <div class="text-right">
+        <p id="today-label" class="text-xs text-slate-500"></p>
+        <p id="streak-label" class="text-sm font-semibold text-orange-600"></p>
+      </div>
+    </div>
+  </header>
+
+  <!-- 今天任務 -->
+  <section class="bg-white/90 backdrop-blur border border-slate-200 rounded-xl shadow-sm mb-5 p-4 md:p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h2 id="t_today_title" class="text-lg font-semibold text-slate-900">今天任務</h2>
+      <button id="btn-refresh-today"
+        class="text-xs px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+        重新生成今日任務
+      </button>
+    </div>
+    <div id="today-tasks-container" class="space-y-2"></div>
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="text-sm text-slate-700">
+        <span id="t_today_progress_label">今日完成率：</span>
+        <span id="today-progress" class="font-semibold text-sky-700">0 / 0 (0%)</span>
+      </div>
+      <button id="btn-save-today"
+        class="text-xs px-4 py-1.5 rounded-md bg-sky-600 text-white font-medium shadow-sm hover:bg-sky-700">
+        儲存今日完成狀態
+      </button>
+    </div>
+  </section>
+
+  <!-- 理由＋連勝判斷 -->
+  <section class="bg-white/90 backdrop-blur border border-slate-200 rounded-xl shadow-sm mb-5 p-4 md:p-5">
+    <h2 id="t_excuse_title" class="text-lg font-semibold text-slate-900 mb-2">
+      今日未達 80%？寫理由保火
+    </h2>
+    <p id="t_excuse_hint" class="text-xs text-slate-500 mb-2">
+      如果今日完成率少於 80%，可以寫下「正當理由」，交給簡單 AI 規則決定可否保留連勝。
+    </p>
+    <textarea id="excuse-input" rows="3"
+      class="w-full text-sm rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+      placeholder="例如：今日發燒 38.5 度，請假休息。"></textarea>
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+      <button id="btn-apply-excuse"
+        class="text-xs px-4 py-1.5 rounded-md bg-emerald-600 text-white font-medium shadow-sm hover:bg-emerald-700">
+        交給 AI 決定是否保留連勝
+      </button>
+      <span id="excuse-result" class="text-xs text-slate-600"></span>
+    </div>
+  </section>
+
+  <!-- 任務管理 -->
+  <section class="bg-white/90 backdrop-blur border border-slate-200 rounded-xl shadow-sm mb-5 p-4 md:p-5">
+    <h2 id="t_manage_title" class="text-lg font-semibold text-slate-900 mb-3">任務管理</h2>
+
+    <!-- 固定每日習慣 -->
+    <div class="mb-4">
+      <h3 id="t_fixed_daily_title" class="text-sm font-semibold text-slate-800 mb-2">固定每日習慣</h3>
+      <div id="fixed-daily-container" class="grid md:grid-cols-2 gap-2 text-sm"></div>
+    </div>
+
+    <!-- 家務（固定頻率） -->
+    <div class="mb-4">
+      <h3 id="t_chores_title" class="text-sm font-semibold text-slate-800 mb-2">家務任務（固定頻率）</h3>
+      <p id="t_chores_hint" class="text-[11px] text-slate-500 mb-1">
+        例：每天、每 2 日、每 3 日、每週、每 2 週。系統會按頻率自動安排哪天出現。
+      </p>
+      <div id="chores-container" class="grid md:grid-cols-2 gap-2 text-sm"></div>
+    </div>
+
+    <!-- 自訂任務 -->
+    <div>
+      <h3 id="t_custom_title" class="text-sm font-semibold text-slate-800 mb-2">新增自訂任務</h3>
+      <div class="grid md:grid-cols-3 gap-2 mb-2">
+        <div>
+          <label id="t_label_custom_name" class="block text-[11px] text-slate-600 mb-1">任務名稱</label>
+          <input id="custom-name" type="text"
+            class="w-full text-sm rounded-md border border-slate-300 px-2 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+            placeholder="例如：打掃書桌" />
+        </div>
+        <div>
+          <label id="t_label_custom_type" class="block text-[11px] text-slate-600 mb-1">類型</label>
+          <select id="custom-type"
+            class="w-full text-sm rounded-md border border-slate-300 px-2 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="once">只做今天</option>
+            <option value="repeat">重複任務</option>
+          </select>
+        </div>
+        <div>
+          <label id="t_label_custom_freq" class="block text-[11px] text-slate-600 mb-1">頻率（重複）</label>
+          <select id="custom-frequency"
+            class="w-full text-sm rounded-md border border-slate-300 px-2 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="daily">每天</option>
+            <option value="every2">每 2 日</option>
+            <option value="every3">每 3 日</option>
+            <option value="weekly">每週</option>
+            <option value="every2weeks">每 2 週</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid md:grid-cols-3 gap-2 mb-2">
+        <div>
+          <label id="t_label_custom_cat" class="block text-[11px] text-slate-600 mb-1">類別</label>
+          <select id="custom-category"
+            class="w-full text-sm rounded-md border border-slate-300 px-2 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <option value="家務">家務</option>
+            <option value="工作">工作</option>
+            <option value="學習">學習</option>
+            <option value="健身">健身</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="md:col-span-2 flex items-end">
+          <button id="btn-add-custom"
+            class="text-xs px-4 py-1.5 rounded-md bg-sky-600 text-white font-medium shadow-sm hover:bg-sky-700">
+            新增自訂任務
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <h4 id="t_custom_list_title" class="text-xs font-semibold text-slate-700 mt-2 mb-1">現有自訂任務</h4>
+        <div id="custom-list" class="space-y-1 text-sm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 連勝日曆 -->
+  <section class="bg-white/90 backdrop-blur border border-slate-200 rounded-xl shadow-sm mb-5 p-4 md:p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h2 id="t_calendar_title" class="text-lg font-semibold text-slate-900">連勝日曆</h2>
+      <div class="text-xs text-slate-600">
+        <span id="t_current_streak_label">Current streak:</span>
+        <span id="current-streak" class="font-semibold text-orange-600">0</span>
+        <span id="t_days_label1">天，Longest:</span>
+        <span id="longest-streak" class="font-semibold text-orange-600">0</span>
+        <span id="t_days_label2">天</span>
+      </div>
+    </div>
+    <div id="calendar" class="text-xs md:text-sm"></div>
+  </section>
+</div>
+
+<script>
+  // ====== 多語言設定 ======
+  const LANG_KEY = 'task_tracker_lang';
+  const translations = {
+    zh: {
+      title: "每日任務＋連勝火 Tracker",
+      subtitle: "固定任務＋自訂任務，達成 80% 以上就有 🔥，理由機制可保連勝，全部資料儲存在瀏覽器。",
+      language_label: "語言",
+      today_title: "今天任務",
+      today_progress_label: "今日完成率：",
+      btn_refresh: "重新生成今日任務",
+      btn_save_today: "儲存今日完成狀態",
+      excuse_title: "今日未達 80%？寫理由保火",
+      excuse_hint: "如果今日完成率少於 80%，可以寫下「正當理由」，交給簡單 AI 規則決定可否保留連勝。",
+      btn_excuse: "交給 AI 決定是否保留連勝",
+      excuse_ok: "AI 判斷：理由合理，今日保留連勝 🔥。",
+      excuse_not_ok: "AI 判斷：理由不足，今日視為斷連勝。",
+      manage_title: "任務管理",
+      fixed_daily_title: "固定每日習慣",
+      chores_title: "家務任務（固定頻率）",
+      chores_hint: "例：每天、每 2 日、每 3 日、每週、每 2 週。系統會按頻率自動安排哪天出現。",
+      custom_title: "新增自訂任務",
+      label_custom_name: "任務名稱",
+      label_custom_type: "類型",
+      label_custom_freq: "頻率（重複）",
+      label_custom_cat: "類別",
+      custom_list_title: "現有自訂任務",
+      btn_add_custom: "新增自訂任務",
+      calendar_title: "連勝日曆",
+      current_streak_label: "Current streak:",
+      days_label1: "天，Longest:",
+      days_label2: "天",
+      daily: "每天",
+      every2: "每 2 日",
+      every3: "每 3 日",
+      weekly: "每週",
+      every2weeks: "每 2 週",
+      type_once: "只做今天",
+      type_repeat: "重複任務",
+      cat_house: "家務",
+      cat_work: "工作",
+      cat_study: "學習",
+      cat_fitness: "健身",
+      cat_other: "其他",
+      custom_none: "暫時未有自訂任務。",
+      confirm_delete_custom: "確定刪除這個自訂任務？",
+      alert_custom_name: "請輸入任務名稱",
+      added_custom: "已新增自訂任務，從今天開始按頻率出現。",
+      alert_excuse_empty: "請先寫下理由",
+      excuse_already_good: rate => `今日本身已達 ${rate}% ，正常有火 🔥。`,
+      save_today_ok: rate => `今日完成率：${rate}%。已記為有火 🔥。`,
+      save_today_low: rate => `今日完成率：${rate}%。未達 80%，如有正當理由可使用下方功能。`,
+      today_empty: "今天暫時沒有任務。",
+      fixed_daily_meta: "每日固定",
+      chore_meta: "家務（固定頻率）",
+      custom_meta: "自訂任務",
+      calendar_month_label: "月份："
+    },
+    en: {
+      title: "Daily Routine & Streak Tracker",
+      subtitle: "Fixed and custom tasks. 80% completion keeps your 🔥 streak. Reasons can preserve streak. All data stays in your browser.",
+      language_label: "Language",
+      today_title: "Today's Tasks",
+      today_progress_label: "Today's completion:",
+      btn_refresh: "Regenerate today's tasks",
+      btn_save_today: "Save today's status",
+      excuse_title: "Below 80% today? Explain to keep the streak",
+      excuse_hint: "If completion is below 80%, write a reason and let a simple AI rule decide whether to keep your streak.",
+      btn_excuse: "Ask AI to keep streak",
+      excuse_ok: "AI: Reason accepted. Streak kept 🔥.",
+      excuse_not_ok: "AI: Reason not enough. Streak broken.",
+      manage_title: "Task Management",
+      fixed_daily_title: "Fixed daily habits",
+      chores_title: "Household tasks (fixed frequency)",
+      chores_hint: "Examples: every day, every 2 days, every 3 days, weekly, every 2 weeks. The system schedules them automatically.",
+      custom_title: "Add custom task",
+      label_custom_name: "Task name",
+      label_custom_type: "Type",
+      label_custom_freq: "Frequency (repeating)",
+      label_custom_cat: "Category",
+      custom_list_title: "Existing custom tasks",
+      btn_add_custom: "Add custom task",
+      calendar_title: "Streak calendar",
+      current_streak_label: "Current streak:",
+      days_label1: " days, Longest:",
+      days_label2: " days",
+      daily: "Every day",
+      every2: "Every 2 days",
+      every3: "Every 3 days",
+      weekly: "Weekly",
+      every2weeks: "Every 2 weeks",
+      type_once: "Today only",
+      type_repeat: "Repeating",
+      cat_house: "Household",
+      cat_work: "Work",
+      cat_study: "Study",
+      cat_fitness: "Fitness",
+      cat_other: "Other",
+      custom_none: "No custom tasks yet.",
+      confirm_delete_custom: "Delete this custom task?",
+      alert_custom_name: "Please enter a task name.",
+      added_custom: "Custom task added. It will appear based on its frequency from today.",
+      alert_excuse_empty: "Please enter a reason first.",
+      excuse_already_good: rate => `Today's completion is already ${rate}%, so streak is kept 🔥.`,
+      save_today_ok: rate => `Today's completion: ${rate}%. Streak counted 🔥.`,
+      save_today_low: rate => `Today's completion: ${rate}%. Below 80%. You may use the reason feature below.`,
+      today_empty: "No tasks for today.",
+      fixed_daily_meta: "Daily fixed",
+      chore_meta: "Household (fixed frequency)",
+      custom_meta: "Custom task",
+      calendar_month_label: "Month: "
+    },
+    ja: {
+      title: "毎日のタスク＆連勝トラッカー",
+      subtitle: "固定タスク＋カスタムタスク。達成率80％以上で🔥連勝。理由があれば連勝を維持できます。データはブラウザに保存されます。",
+      language_label: "言語",
+      today_title: "今日のタスク",
+      today_progress_label: "今日の達成率：",
+      btn_refresh: "今日のタスクを再生成",
+      btn_save_today: "今日の状態を保存",
+      excuse_title: "80％未満の日？理由を書いて連勝を守る",
+      excuse_hint: "今日の達成率が80％未満なら、理由を書いて簡単なAIルールに連勝を判断させます。",
+      btn_excuse: "AIに連勝を判断させる",
+      excuse_ok: "AI：理由は妥当。連勝維持 🔥。",
+      excuse_not_ok: "AI：理由不足。連勝リセット。",
+      manage_title: "タスク管理",
+      fixed_daily_title: "毎日の固定習慣",
+      chores_title: "家事タスク（固定頻度）",
+      chores_hint: "例：毎日、2日に1回、3日に1回、週1回、2週間に1回など。頻度に応じて自動表示されます。",
+      custom_title: "カスタムタスク追加",
+      label_custom_name: "タスク名",
+      label_custom_type: "タイプ",
+      label_custom_freq: "頻度（繰り返し）",
+      label_custom_cat: "カテゴリ",
+      custom_list_title: "登録済みカスタムタスク",
+      btn_add_custom: "カスタムタスクを追加",
+      calendar_title: "連勝カレンダー",
+      current_streak_label: "現在の連勝：",
+      days_label1: "日、最長：",
+      days_label2: "日",
+      daily: "毎日",
+      every2: "2日に1回",
+      every3: "3日に1回",
+      weekly: "毎週",
+      every2weeks: "2週間に1回",
+      type_once: "今日だけ",
+      type_repeat: "繰り返し",
+      cat_house: "家事",
+      cat_work: "仕事",
+      cat_study: "勉強",
+      cat_fitness: "運動",
+      cat_other: "その他",
+      custom_none: "まだカスタムタスクはありません。",
+      confirm_delete_custom: "このカスタムタスクを削除しますか？",
+      alert_custom_name: "タスク名を入力してください。",
+      added_custom: "カスタムタスクを追加しました。本日から頻度に応じて表示されます。",
+      alert_excuse_empty: "まず理由を入力してください。",
+      excuse_already_good: rate => `今日の達成率はすでに ${rate}% なので、連勝は維持されます 🔥。`,
+      save_today_ok: rate => `今日の達成率：${rate}%。連勝としてカウントされました 🔥。`,
+      save_today_low: rate => `今日の達成率：${rate}%。80％未満です。下の理由機能を使えます。`,
+      today_empty: "今日はタスクがありません。",
+      fixed_daily_meta: "毎日の固定",
+      chore_meta: "家事（固定頻度）",
+      custom_meta: "カスタムタスク",
+      calendar_month_label: "月："
+    },
+    ko: {
+      title: "일일 루틴 & 연승 트래커",
+      subtitle: "고정 + 사용자 지정 작업. 달성률 80% 이상이면 🔥 연승 유지. 이유 기능으로 연승을 지킬 수 있습니다. 모든 데이터는 브라우저에 저장됩니다.",
+      language_label: "언어",
+      today_title: "오늘의 작업",
+      today_progress_label: "오늘 달성률:",
+      btn_refresh: "오늘 작업 다시 생성",
+      btn_save_today: "오늘 상태 저장",
+      excuse_title: "오늘 80% 미만? 이유를 써서 연승 유지",
+      excuse_hint: "달성률이 80% 미만이면 이유를 쓰고 간단한 AI 규칙으로 연승 유지 여부를 결정합니다.",
+      btn_excuse: "AI에게 연승 여부 맡기기",
+      excuse_ok: "AI: 이유 수용, 연승 유지 🔥.",
+      excuse_not_ok: "AI: 이유 불충분, 연승 끊김.",
+      manage_title: "작업 관리",
+      fixed_daily_title: "고정 일일 습관",
+      chores_title: "집안일 (고정 빈도)",
+      chores_hint: "예: 매일, 이틀에 한 번, 사흘에 한 번, 주 1회, 2주에 한 번 등. 빈도에 따라 자동 표시됩니다.",
+      custom_title: "사용자 지정 작업 추가",
+      label_custom_name: "작업 이름",
+      label_custom_type: "유형",
+      label_custom_freq: "빈도 (반복)",
+      label_custom_cat: "카테고리",
+      custom_list_title: "등록된 사용자 지정 작업",
+      btn_add_custom: "사용자 지정 작업 추가",
+      calendar_title: "연승 캘린더",
+      current_streak_label: "현재 연승:",
+      days_label1: "일, 최장:",
+      days_label2: "일",
+      daily: "매일",
+      every2: "이틀에 한 번",
+      every3: "사흘에 한 번",
+      weekly: "매주",
+      every2weeks: "2주에 한 번",
+      type_once: "오늘만",
+      type_repeat: "반복",
+      cat_house: "집안일",
+      cat_work: "일",
+      cat_study: "공부",
+      cat_fitness: "운동",
+      cat_other: "기타",
+      custom_none: "아직 사용자 지정 작업이 없습니다.",
+      confirm_delete_custom: "이 사용자 지정 작업을 삭제할까요?",
+      alert_custom_name: "작업 이름을 입력하세요.",
+      added_custom: "사용자 지정 작업이 추가되었습니다. 오늘부터 빈도에 따라 표시됩니다.",
+      alert_excuse_empty: "먼저 이유를 입력하세요.",
+      excuse_already_good: rate => `오늘 달성률이 이미 ${rate}% 이므로 연승은 유지됩니다 🔥.`,
+      save_today_ok: rate => `오늘 달성률: ${rate}%. 연승으로 기록되었습니다 🔥.`,
+      save_today_low: rate => `오늘 달성률: ${rate}%. 80% 미만입니다. 아래 이유 기능을 사용할 수 있습니다.`,
+      today_empty: "오늘 작업이 없습니다.",
+      fixed_daily_meta: "매일 고정",
+      chore_meta: "집안일 (고정 빈도)",
+      custom_meta: "사용자 지정 작업",
+      calendar_month_label: "월:"
+    }
+  };
+
+  function getLang() {
+    return localStorage.getItem(LANG_KEY) || 'zh';
+  }
+  function getText(key) {
+    const lang = getLang();
+    const t = translations[lang] || translations['zh'];
+    return t[key];
+  }
+  function applyLanguage() {
+    const t = translations[getLang()] || translations['zh'];
+    document.getElementById('t_title').textContent = t.title;
+    document.getElementById('t_subtitle').textContent = t.subtitle;
+    document.getElementById('t_language_label').textContent = t.language_label;
+    document.getElementById('t_today_title').textContent = t.today_title;
+    document.getElementById('t_today_progress_label').textContent = t.today_progress_label;
+    document.getElementById('btn-refresh-today').textContent = t.btn_refresh;
+    document.getElementById('btn-save-today').textContent = t.btn_save_today;
+    document.getElementById('t_excuse_title').textContent = t.excuse_title;
+    document.getElementById('t_excuse_hint').textContent = t.excuse_hint;
+    document.getElementById('btn-apply-excuse').textContent = t.btn_excuse;
+    document.getElementById('t_manage_title').textContent = t.manage_title;
+    document.getElementById('t_fixed_daily_title').textContent = t.fixed_daily_title;
+    document.getElementById('t_chores_title').textContent = t.chores_title;
+    document.getElementById('t_chores_hint').textContent = t.chores_hint;
+    document.getElementById('t_custom_title').textContent = t.custom_title;
+    document.getElementById('t_label_custom_name').textContent = t.label_custom_name;
+    document.getElementById('t_label_custom_type').textContent = t.label_custom_type;
+    document.getElementById('t_label_custom_freq').textContent = t.label_custom_freq;
+    document.getElementById('t_label_custom_cat').textContent = t.label_custom_cat;
+    document.getElementById('btn-add-custom').textContent = t.btn_add_custom;
+    document.getElementById('t_custom_list_title').textContent = t.custom_list_title;
+    document.getElementById('t_calendar_title').textContent = t.calendar_title;
+    document.getElementById('t_current_streak_label').textContent = t.current_streak_label;
+    document.getElementById('t_days_label1').textContent = t.days_label1;
+    document.getElementById('t_days_label2').textContent = t.days_label2;
+  }
+
+  // ====== 資料結構 ======
+  const STORAGE_KEY = 'daily_tasks_tracker_v3';
+
+  const defaultData = {
+    fixedDaily: {
+      gym: { id: 'gym', name: 'Gym', enabled: true },
+      korean: { id: 'korean', name: '韓文溫習', enabled: true },
+      japanese: { id: 'japanese', name: '日文溫習', enabled: true },
+      guitar: { id: 'guitar', name: '吉他練習', enabled: true }
+    },
+    chores: [
+      { id: 'dishes',  name: '洗碗／廚房簡單清理', freq: 'daily',     enabled: true, startDate: null },
+      { id: 'trash',   name: '倒垃圾',               freq: 'daily',     enabled: true, startDate: null },
+      { id: 'laundry', name: '洗衣服',               freq: 'daily',     enabled: true, startDate: null },
+      { id: 'desk',    name: '整理書桌／工作檯',     freq: 'every2',   enabled: true, startDate: null },
+      { id: 'vacuum',  name: '吸塵／地板清潔',       freq: 'every3',   enabled: true, startDate: null },
+      { id: 'bath',    name: '浴室清潔',             freq: 'weekly',   enabled: true, startDate: null },
+      { id: 'bed',     name: '更換床單',             freq: 'every2weeks', enabled: true, startDate: null }
+    ],
+    customTasks: [],
+    dailyStatus: {}
+  };
+
+  let data = loadData();
+  function loadData() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return structuredClone(defaultData);
+    try {
+      const parsed = JSON.parse(raw);
+      return { ...structuredClone(defaultData), ...parsed };
+    } catch {
+      return structuredClone(defaultData);
+    }
+  }
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function dateDiffInDays(a, b) {
+    const d1 = new Date(a);
+    const d2 = new Date(b);
+    return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+  }
+
+  const today = todayStr();
+
+  function isDueByFrequency(freq, dateStr, startStr) {
+    const diff = dateDiffInDays(startStr, dateStr);
+    if (diff < 0) return false;
+    switch (freq) {
+      case 'daily':       return true;
+      case 'every2':      return diff % 2 === 0;
+      case 'every3':      return diff % 3 === 0;
+      case 'weekly':      return diff % 7 === 0;
+      case 'every2weeks': return diff % 14 === 0;
+      default:            return false;
+    }
+  }
+
+  function isCustomDue(task, dateStr) {
+    if (task.type === 'once') return task.date === dateStr;
+    if (task.type === 'repeat') {
+      const startStr = task.startDate || today;
+      if (!task.startDate) task.startDate = startStr;
+      return isDueByFrequency(task.freq, dateStr, startStr);
+    }
+    return false;
+  }
+
+  function buildTodayTasks(dateStr) {
+    const tasks = [];
+
+    Object.values(data.fixedDaily).forEach(t => {
+      if (t.enabled) {
+        tasks.push({ id: 'fixedDaily_' + t.id, name: t.name, type: 'fixedDaily' });
+      }
+    });
+
+    data.chores.forEach((c, idx) => {
+      if (!c.enabled) return;
+      const startStr = c.startDate || today;
+      if (!c.startDate) c.startDate = startStr;
+      if (isDueByFrequency(c.freq, dateStr, startStr)) {
+        tasks.push({
+          id: 'chore_' + (c.id || idx),
+          name: c.name,
+          type: 'chore',
+          choreId: c.id || idx
+        });
+      }
+    });
+
+    data.customTasks.forEach(ct => {
+      if (isCustomDue(ct, dateStr)) {
+        tasks.push({
+          id: 'custom_' + ct.id,
+          name: ct.name,
+          type: 'custom',
+          customId: ct.id
+        });
+      }
+    });
+
+    return tasks;
+  }
+
+  if (!data.dailyStatus[today]) {
+    data.dailyStatus[today] = {
+      tasks: [],
+      completedIds: [],
+      excuse: '',
+      streakKept: null
+    };
+  }
+  const todayStatus = data.dailyStatus[today];
+
+  function getTodayTaskList() {
+    if (!todayStatus.tasks || todayStatus.tasks.length === 0) {
+      todayStatus.tasks = buildTodayTasks(today);
+      saveData();
+    }
+    return todayStatus.tasks;
+  }
+
+  function calcProgress() {
+    const tasks = getTodayTaskList();
+    const total = tasks.length;
+    const done = todayStatus.completedIds.length;
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { total, done, percent };
+  }
+
+  function simpleExcuseAI(excuseText) {
+    const text = excuseText.toLowerCase();
+    const keywords = ['sick', '病', '感冒', '發燒', 'fever', '頭痛', 'headache', 'ot', '加班', 'overtime', 'family', '家庭', 'emergency', '緊急'];
+    return keywords.some(k => text.includes(k));
+  }
+
+  function computeStreak() {
+    const dates = Object.keys(data.dailyStatus).sort();
+    let longest = 0;
+    let current = 0;
+    let lastDate = null;
+    dates.forEach(d => {
+      const st = data.dailyStatus[d];
+      if (!st || !st.streakKept) return;
+      if (!lastDate) {
+        current = 1;
+        lastDate = d;
+      } else {
+        const diff = dateDiffInDays(lastDate, d);
+        current = diff === 1 ? current + 1 : 1;
+        lastDate = d;
+      }
+      if (current > longest) longest = current;
+    });
+    let curStreak = 0;
+    const todayStatusObj = data.dailyStatus[today];
+    if (todayStatusObj && todayStatusObj.streakKept) {
+      curStreak = 1;
+      let d = today;
+      while (true) {
+        const prev = new Date(d);
+        prev.setDate(prev.getDate() - 1);
+        const y = prev.getFullYear();
+        const m = String(prev.getMonth() + 1).padStart(2, '0');
+        const day = String(prev.getDate()).padStart(2, '0');
+        const prevStr = `${y}-${m}-${day}`;
+        const ps = data.dailyStatus[prevStr];
+        if (ps && ps.streakKept) {
+          curStreak += 1;
+          d = prevStr;
+        } else break;
+      }
+    }
+    return { current: curStreak, longest };
+  }
+
+  // ====== DOM ======
+  const todayLabel = document.getElementById('today-label');
+  const streakLabel = document.getElementById('streak-label');
+  const todayTasksContainer = document.getElementById('today-tasks-container');
+  const todayProgressEl = document.getElementById('today-progress');
+  const btnSaveToday = document.getElementById('btn-save-today');
+  const btnRefreshToday = document.getElementById('btn-refresh-today');
+  const excuseInput = document.getElementById('excuse-input');
+  const btnApplyExcuse = document.getElementById('btn-apply-excuse');
+  const excuseResult = document.getElementById('excuse-result');
+  const fixedDailyContainer = document.getElementById('fixed-daily-container');
+  const choresContainer = document.getElementById('chores-container');
+  const customName = document.getElementById('custom-name');
+  const customType = document.getElementById('custom-type');
+  const customFreq = document.getElementById('custom-frequency');
+  const customCategory = document.getElementById('custom-category');
+  const btnAddCustom = document.getElementById('btn-add-custom');
+  const customList = document.getElementById('custom-list');
+  const calendarEl = document.getElementById('calendar');
+  const currentStreakEl = document.getElementById('current-streak');
+  const longestStreakEl = document.getElementById('longest-streak');
+  const langSelect = document.getElementById('lang-select');
+
+  function renderTodayHeader() {
+    const t = translations[getLang()] || translations['zh'];
+    todayLabel.textContent = `Today: ${today}`;
+    const { current, longest } = computeStreak();
+    currentStreakEl.textContent = current;
+    longestStreakEl.textContent = longest;
+    streakLabel.textContent = `${t.current_streak_label} ${current} 🔥   |   ${t.days_label1} ${longest} 🔥`.replace('天，', '').replace(' days, ', ' ');
+  }
+
+  function renderTodayTasks() {
+    const tasks = getTodayTaskList();
+    todayTasksContainer.innerHTML = '';
+    if (!tasks.length) {
+      todayTasksContainer.innerHTML = `<p class="text-sm text-slate-500">${getText('today_empty')}</p>`;
+      todayProgressEl.textContent = '0 / 0 (0%)';
+      return;
+    }
+    tasks.forEach(task => {
+      const wrapper = document.createElement('div');
+      wrapper.className = "flex items-center justify-between bg-slate-50 rounded-md px-3 py-1.5";
+
+      const left = document.createElement('div');
+      left.className = "flex items-center gap-2";
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = "h-4 w-4 text-sky-600 border-slate-300 rounded";
+      checkbox.checked = todayStatus.completedIds.includes(task.id);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) {
+          if (!todayStatus.completedIds.includes(task.id)) {
+            todayStatus.completedIds.push(task.id);
+          }
+        } else {
+          todayStatus.completedIds = todayStatus.completedIds.filter(id => id !== task.id);
+        }
+        updateProgressDisplay();
+      });
+
+      const labelDiv = document.createElement('div');
+      const nameSpan = document.createElement('span');
+      nameSpan.className = "text-sm text-slate-800";
+      nameSpan.textContent = task.name;
+      const metaSpan = document.createElement('span');
+      metaSpan.className = "block text-[11px] text-slate-500";
+      const metaKey = task.type === 'fixedDaily'
+        ? 'fixed_daily_meta'
+        : task.type === 'chore'
+        ? 'chore_meta'
+        : 'custom_meta';
+      metaSpan.textContent = getText(metaKey);
+
+      labelDiv.appendChild(nameSpan);
+      labelDiv.appendChild(metaSpan);
+
+      left.appendChild(checkbox);
+      left.appendChild(labelDiv);
+
+      wrapper.appendChild(left);
+      todayTasksContainer.appendChild(wrapper);
+    });
+    updateProgressDisplay();
+  }
+
+  function updateProgressDisplay() {
+    const { total, done, percent } = calcProgress();
+    todayProgressEl.textContent = `${done} / ${total} (${percent}%)`;
+  }
+
+  function renderFixedDaily() {
+    fixedDailyContainer.innerHTML = '';
+    Object.values(data.fixedDaily).forEach(item => {
+      const div = document.createElement('div');
+      div.className = "flex items-center justify-between bg-slate-50 rounded-md px-3 py-1";
+      const label = document.createElement('span');
+      label.className = "text-sm text-slate-700";
+      label.textContent = item.name;
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = item.enabled;
+      toggle.className = "h-4 w-4 text-sky-600 border-slate-300 rounded";
+      toggle.addEventListener('change', () => {
+        item.enabled = toggle.checked;
+        saveData();
+      });
+      div.appendChild(label);
+      div.appendChild(toggle);
+      fixedDailyContainer.appendChild(div);
+    });
+  }
+
+  function freqLabel(freq) {
+    return getText(freq) || freq;
+  }
+
+  function renderChores() {
+    choresContainer.innerHTML = '';
+    data.chores.forEach(chore => {
+      const div = document.createElement('div');
+      div.className = "flex items-center justify-between bg-slate-50 rounded-md px-3 py-1";
+      const label = document.createElement('div');
+      label.className = "text-xs";
+      label.innerHTML = `<div class="text-slate-700">${chore.name}</div>
+        <div class="text-[11px] text-slate-500">${freqLabel(chore.freq)}</div>`;
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = chore.enabled;
+      toggle.className = "h-4 w-4 text-sky-600 border-slate-300 rounded";
+      toggle.addEventListener('change', () => {
+        chore.enabled = toggle.checked;
+        if (!chore.startDate) chore.startDate = today;
+        saveData();
+      });
+      div.appendChild(label);
+      div.appendChild(toggle);
+      choresContainer.appendChild(div);
+    });
+  }
+
+  function renderCustomTasks() {
+    customList.innerHTML = '';
+    if (!data.customTasks.length) {
+      customList.innerHTML = `<p class="text-[11px] text-slate-500">${getText('custom_none')}</p>`;
+      return;
+    }
+    data.customTasks.forEach(task => {
+      const div = document.createElement('div');
+      div.className = "flex items-center justify-between bg-slate-50 rounded-md px-3 py-1";
+      const left = document.createElement('div');
+      left.className = "text-xs";
+      const freqText = task.type === 'once'
+        ? `${getText('type_once')} (${task.date})`
+        : `${getText('type_repeat')} · ${freqLabel(task.freq)}`;
+      left.innerHTML = `<div class="text-slate-700">${task.name}</div>
+        <div class="text-[11px] text-slate-500">${freqText} · ${task.category}</div>`;
+      const right = document.createElement('div');
+      const delBtn = document.createElement('button');
+      delBtn.className = "text-[11px] px-2 py-0.5 rounded-md bg-rose-500 text-white hover:bg-rose-600";
+      delBtn.textContent = "刪除";
+      delBtn.addEventListener('click', () => {
+        if (!confirm(getText('confirm_delete_custom'))) return;
+        data.customTasks = data.customTasks.filter(t => t.id !== task.id);
+        saveData();
+        renderCustomTasks();
+      });
+      right.appendChild(delBtn);
+      div.appendChild(left);
+      div.appendChild(right);
+      customList.appendChild(div);
+    });
+  }
+
+  function renderCalendar() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startWeekDay = firstDay.getDay();
+    const totalDays = lastDay.getDate();
+
+    const title = `${year}-${String(month + 1).padStart(2, '0')}`;
+    let html = `<div class="mb-1 text-xs text-slate-600">${getText('calendar_month_label')}${title}</div>`;
+    html += `
+      <div class="grid grid-cols-7 gap-1 text-center">
+        <div class="text-[11px] text-slate-500">日</div>
+        <div class="text-[11px] text-slate-500">一</div>
+        <div class="text-[11px] text-slate-500">二</div>
+        <div class="text-[11px] text-slate-500">三</div>
+        <div class="text-[11px] text-slate-500">四</div>
+        <div class="text-[11px] text-slate-500">五</div>
+        <div class="text-[11px] text-slate-500">六</div>
+    `;
+    for (let i = 0; i < startWeekDay; i++) {
+      html += `<div class="h-7 md:h-8"></div>`;
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const st = data.dailyStatus[dateStr];
+      const hasFire = st && st.streakKept;
+      const isToday = dateStr === today;
+      const baseClass = "h-7 md:h-8 flex items-center justify-center rounded-md text-[11px] md:text-xs";
+      let className = baseClass + " ";
+      if (hasFire && isToday) {
+        className += "bg-orange-500 text-white font-semibold";
+      } else if (hasFire) {
+        className += "bg-orange-100 text-orange-700 font-medium";
+      } else if (isToday) {
+        className += "border border-sky-400 text-sky-700";
+      } else {
+        className += "bg-slate-50 text-slate-500";
+      }
+      html += `<div class="${className}">${d}${hasFire ? '🔥' : ''}</div>`;
+    }
+    html += `</div>`;
+    calendarEl.innerHTML = html;
+  }
+
+  btnSaveToday.addEventListener('click', () => {
+    const { percent } = calcProgress();
+    const keep = percent >= 80;
+    todayStatus.streakKept = keep;
+    saveData();
+    renderTodayHeader();
+    renderCalendar();
+    const msg = keep ? getText('save_today_ok')(percent) : getText('save_today_low')(percent);
+    alert(msg);
+  });
+
+  btnRefreshToday.addEventListener('click', () => {
+    if (!confirm('重新生成會重置今日任務清單和勾選狀態，確定？')) return;
+    todayStatus.tasks = buildTodayTasks(today);
+    todayStatus.completedIds = [];
+    saveData();
+    renderTodayTasks();
+  });
+
+  btnAddCustom.addEventListener('click', () => {
+    const name = customName.value.trim();
+    if (!name) {
+      alert(getText('alert_custom_name'));
+      return;
+    }
+    const type = customType.value;
+    const freq = customFreq.value;
+    const categoryKey = customCategory.value;
+    const lang = getLang();
+    const catMap = {
+      '家務': translations[lang].cat_house,
+      '工作': translations[lang].cat_work,
+      '學習': translations[lang].cat_study,
+      '健身': translations[lang].cat_fitness,
+      '其他': translations[lang].cat_other
+    };
+    const id = 'ct_' + Math.random().toString(16).slice(2);
+    const task = { id, name, type, category: catMap[categoryKey] || categoryKey };
+    if (type === 'once') {
+      task.date = today;
+    } else {
+      task.freq = freq;
+      task.startDate = today;
+    }
+    data.customTasks.push(task);
+    saveData();
+    customName.value = '';
+    renderCustomTasks();
+    alert(getText('added_custom'));
+  });
+
+  btnApplyExcuse.addEventListener('click', () => {
+    const excuse = excuseInput.value.trim();
+    if (!excuse) {
+      alert(getText('alert_excuse_empty'));
+      return;
+    }
+    const { percent } = calcProgress();
+    if (percent >= 80) {
+      todayStatus.streakKept = true;
+      todayStatus.excuse = '';
+      saveData();
+      renderTodayHeader();
+      renderCalendar();
+      excuseResult.textContent = getText('excuse_already_good')(percent);
+      return;
+    }
+    const ok = simpleExcuseAI(excuse);
+    todayStatus.excuse = excuse;
+    todayStatus.streakKept = ok;
+    saveData();
+    renderTodayHeader();
+    renderCalendar();
+    excuseResult.textContent = ok ? getText('excuse_ok') : getText('excuse_not_ok');
+  });
+
+  function init() {
+    const lang = getLang();
+    langSelect.value = lang;
+    applyLanguage();
+    renderTodayHeader();
+    renderFixedDaily();
+    renderChores();
+    renderCustomTasks();
+    renderTodayTasks();
+    renderCalendar();
+  }
+
+  langSelect.addEventListener('change', () => {
+    const newLang = langSelect.value;
+    localStorage.setItem(LANG_KEY, newLang);
+    applyLanguage();
+    renderFixedDaily();
+    renderChores();
+    renderCustomTasks();
+    renderTodayHeader();
+    renderTodayTasks();
+    renderCalendar();
+  });
+
+  init();
+</script>
+</body>
+</html>
